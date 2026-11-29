@@ -142,6 +142,7 @@ Deno.serve(
             status: e.status,
             statusWithCity: e.status,
             at: e.at,
+            message: e.message,
           }))
         : null,
       courier: "logikea",

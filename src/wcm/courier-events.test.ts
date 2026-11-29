@@ -140,4 +140,21 @@ describe("describeCourierEvent — Logikea", () => {
       kind: "progress",
     });
   });
+
+  it("shows Logikea's own status and message for progress steps, like the admin app", () => {
+    expect(
+      describeCourierEvent(
+        "Arrived at Warehouse",
+        "Arrived at Warehouse",
+        "Parcel has reached the destination city's warehouse",
+      ),
+    ).toEqual({
+      title: "Arrived at Warehouse",
+      detail: "Parcel has reached the destination city's warehouse",
+      kind: "progress",
+    });
+    expect(
+      describeCourierEvent("Arrived at Origin Hub", "Arrived at Origin Hub", "Shipment has arrived at origin facility"),
+    ).toMatchObject({ title: "Arrived at Origin Hub", detail: "Shipment has arrived at origin facility" });
+  });
 });

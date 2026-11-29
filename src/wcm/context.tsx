@@ -433,7 +433,7 @@ export function WcmProvider({ children }: { children: React.ReactNode }) {
     type CourierInfo = {
       trackingNumber: string;
       status: string;
-      statusHistory: Array<{ status: string; statusWithCity: string; at: string }> | null;
+      statusHistory: Array<{ status: string; statusWithCity: string; at: string; message?: string }> | null;
       provider: string;
     };
     const courierMap: Record<string, CourierInfo> = {};

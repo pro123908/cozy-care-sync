@@ -113,7 +113,25 @@ function attemptView(code: string, reason: string): CourierEventView {
   };
 }
 
-export function describeCourierEvent(status: string, statusWithCity?: string): CourierEventView {
+export function describeCourierEvent(
+  status: string,
+  statusWithCity?: string,
+  message?: string,
+): CourierEventView {
+  const view = describeBase(status, statusWithCity);
+  // Logikea sends its own wording as a status plus a one-line message ("Arrived at Warehouse" /
+  // "Parcel has reached the destination city's warehouse"). For plain progress steps show both
+  // exactly as the courier gave them, the same lines staff see in the admin app. Delivered,
+  // attempts, holds and returns keep their curated wording and customer actions.
+  const clean = (message ?? "").replace(/\s+/g, " ").trim();
+  if (clean && view.kind === "progress") {
+    const title = (statusWithCity || status || "").replace(/\s+/g, " ").trim();
+    if (title) return { ...view, title, detail: clean };
+  }
+  return view;
+}
+
+function describeBase(status: string, statusWithCity?: string): CourierEventView {
   const text = (statusWithCity || status || "").replace(/\s+/g, " ").trim();
   const lower = text.toLowerCase();
   let m: RegExpMatchArray | null;

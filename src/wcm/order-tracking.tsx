@@ -37,7 +37,7 @@ function latestEvent(order: Order): LatestEvent | null {
   if (!history || history.length === 0) return null;
   // History is stored oldest-first, so the last entry is the newest.
   const e = history[history.length - 1];
-  return { view: describeCourierEvent(e.status, e.statusWithCity), at: e.at };
+  return { view: describeCourierEvent(e.status, e.statusWithCity, e.message), at: e.at };
 }
 
 type Tone = "blue" | "green" | "amber" | "rose";
@@ -573,7 +573,7 @@ export function TrackingUpdates({ order }: { order: Order }) {
   const history = order.courier?.statusHistory ?? [];
   const items = [...history]
     .reverse()
-    .map((e) => ({ view: describeCourierEvent(e.status, e.statusWithCity), at: e.at }));
+    .map((e) => ({ view: describeCourierEvent(e.status, e.statusWithCity, e.message), at: e.at }));
   const COLLAPSED = 1;
   const visible = showAll ? items : items.slice(0, COLLAPSED);
   const hidden = items.length - COLLAPSED;

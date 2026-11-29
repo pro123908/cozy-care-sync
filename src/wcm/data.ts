@@ -2929,7 +2929,7 @@ export type Order = {
   courier?: {
     trackingNumber: string;
     status: string;
-    statusHistory?: Array<{ status: string; statusWithCity: string; at: string }> | null;
+    statusHistory?: Array<{ status: string; statusWithCity: string; at: string; message?: string }> | null;
     provider: string;
   } | null;
 };
