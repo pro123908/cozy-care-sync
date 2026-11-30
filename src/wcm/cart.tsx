@@ -723,7 +723,9 @@ export function CheckoutContent({
     phone: "",
     email: user ? user.email : "",
     address: "",
-    city: "Karachi",
+    // Empty on purpose: a customer who never opens the city field must not end up ordering for Karachi
+    // by default. Validation below requires a city before the order can be placed.
+    city: "",
     landmark: "",
   });
   const [cityOptions, setCityOptions] = useState<SelectOption[]>(CITY_OPTIONS);
@@ -780,9 +782,12 @@ export function CheckoutContent({
   // Wheelchairs / commode chairs ship in Karachi only (place-order enforces it too).
   const karachiOnlyItems = items.filter((x) => isKarachiOnlyProduct(x.p));
   const karachiOnlyBlocked = karachiOnlyItems.length > 0 && !!ship.city.trim() && !isKarachiCity(ship.city);
-  const effectiveShipping = computeShipping(subtotal, ship.city, bundles.total > 0);
+  // Until a city is chosen, price delivery with the Karachi estimate (same as the cart does) so the total
+  // doesn't jump to the other-cities fee before the customer has said where they live.
+  const cityChosen = !!ship.city.trim();
+  const effectiveShipping = computeShipping(subtotal, cityChosen ? ship.city : "Karachi", bundles.total > 0);
   const freeDeliveryMissedForCity =
-    effectiveShipping > 0 && subtotal >= FREE_SHIPPING_THRESHOLD && !isKarachiCity(ship.city);
+    cityChosen && effectiveShipping > 0 && subtotal >= FREE_SHIPPING_THRESHOLD && !isKarachiCity(ship.city);
   const finalTotal = Math.max(0, subtotal + effectiveShipping - discountAmt - bundles.total);
 
   const applyPromo = async () => {
