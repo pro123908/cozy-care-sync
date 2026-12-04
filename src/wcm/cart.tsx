@@ -21,6 +21,7 @@ import type { SelectOption } from "./ui";
 import { getSupabase } from "@/integrations/supabase/client";
 import { trackBundleClick, trackEngagementEvent } from "@/lib/meta-pixel";
 import { saveCheckoutLead } from "@/lib/checkout-lead";
+import { startCheckoutSession, updateCheckoutState, trackCheckout, trackCheckoutOnce } from "@/lib/checkout-tracking";
 import { BundleCountdown, useBundlesActive } from "./bundle-clock";
 import { BundleAppliedTracker } from "./bundle-tracking";
 
@@ -814,6 +815,13 @@ export function CheckoutContent({
     cityChosen && effectiveShipping > 0 && subtotal >= FREE_SHIPPING_THRESHOLD && !isKarachiCity(ship.city);
   const finalTotal = Math.max(0, subtotal + effectiveShipping - discountAmt - bundles.total);
 
+  // Checkout diagnostics (local-only events, see lib/checkout-tracking.ts): one visit starts when the form is on
+  // screen; the live step / cart value feed SiteExit so the admin can see how far a shopper who left had got.
+  React.useEffect(() => startCheckoutSession(subtotal), []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    updateCheckoutState({ cart: finalTotal, step });
+  }, [finalTotal, step]);
+
   const applyPromo = async () => {
     if (!promo.trim()) return;
     setPromoLoading(true);
@@ -831,6 +839,7 @@ export function CheckoutContent({
         setPromoDiscountValue(result.discount_value ?? 0);
         setPromoDiscountAmt(result.discount_amount ?? 0);
         setPromoErr("");
+        trackCheckout("PromoTried", "valid");
         push(result.message ?? "Coupon code applied!", { tone: "green" });
       } else {
         setPromoErr(
@@ -840,6 +849,7 @@ export function CheckoutContent({
         );
         setPromoApplied(false);
         setPromoShake(true);
+        trackCheckout("PromoTried", "invalid", error ? "error" : "rejected");
         push("That coupon code isn't valid", { tone: "red" });
         window.setTimeout(() => setPromoShake(false), 500);
       }
@@ -859,7 +869,9 @@ export function CheckoutContent({
     if (!ship.city.trim()) e.city = "Required";
     else if (karachiOnlyBlocked) e.city = "Some items in your cart can only be delivered in Karachi";
     setErrs(e);
+    for (const [field, message] of Object.entries(e)) trackCheckoutOnce(`err:${field}:${message}`, "CheckoutError", field, message);
     const firstKey = Object.keys(e)[0];
+    if (firstKey) updateCheckoutState({ field: firstKey });
     if (firstKey) {
       window.setTimeout(() => {
         document
@@ -872,6 +884,7 @@ export function CheckoutContent({
 
   const next = () => {
     if (step === 1 && !validateShip()) return;
+    if (step === 1) trackCheckoutOnce("review", "CheckoutReviewReached", `Rs ${Math.round(finalTotal)}`, payLabel);
     setStep((s) => s + 1);
   };
 
@@ -1092,6 +1105,8 @@ export function CheckoutContent({
                   label="Full name"
                   value={ship.name}
                   onChange={(e) => setShip({ ...ship, name: e.target.value })}
+                  onFocus={() => updateCheckoutState({ field: "name" })}
+                  onBlur={() => ship.name.trim() && trackCheckoutOnce("done:name", "CheckoutFieldDone", "name")}
                   error={errs.name}
                 />
                 <TextField
@@ -1103,6 +1118,8 @@ export function CheckoutContent({
                   onChange={(e) => setShip({ ...ship, phone: pkPhoneDigits(e.target.value) })}
                   placeholder="03XX-XXXXXXX"
                   maxLength={12}
+                  onFocus={() => updateCheckoutState({ field: "phone" })}
+                  onBlur={() => isValidPkPhone(ship.phone) && trackCheckoutOnce("done:phone", "CheckoutFieldDone", "phone")}
                   error={errs.phone}
                 />
               </div>
@@ -1111,6 +1128,8 @@ export function CheckoutContent({
                 label="Street address"
                 value={ship.address}
                 onChange={(e) => setShip({ ...ship, address: e.target.value })}
+                onFocus={() => updateCheckoutState({ field: "address" })}
+                onBlur={() => ship.address.trim() && trackCheckoutOnce("done:address", "CheckoutFieldDone", "address")}
                 error={errs.address}
               />
               <div
@@ -1138,6 +1157,13 @@ export function CheckoutContent({
                     options={cityOptions}
                     onChange={(city) => {
                       setShip({ ...ship, city });
+                      updateCheckoutState({ field: "city" });
+                      trackCheckoutOnce("done:city", "CheckoutFieldDone", "city");
+                      const fee = computeShipping(subtotal, city, bundles.total > 0);
+                      trackEngagementEvent("DeliveryCityPicked", {
+                        label: city,
+                        source: karachiOnlyItems.length > 0 && !isKarachiCity(city) ? "blocked: Karachi-only item" : fee > 0 ? `fee Rs ${fee}` : "free delivery",
+                      });
                       if (errs.city) setErrs({ ...errs, city: "" });
                     }}
                     style={{
@@ -1235,14 +1261,20 @@ export function CheckoutContent({
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <PayOption
                   selected={pay === "cod"}
-                  onClick={() => setPay("cod")}
+                  onClick={() => {
+                    if (pay !== "cod") trackCheckout("PaymentMethodPicked", "Cash on delivery");
+                    setPay("cod");
+                  }}
                   icon={Icons.cash}
                   title="Cash on delivery"
                   sub="Pay when your order arrives"
                 />
                 <PayOption
                   selected={pay === "bank"}
-                  onClick={() => setPay("bank")}
+                  onClick={() => {
+                    if (pay !== "bank") trackCheckout("PaymentMethodPicked", "Bank transfer");
+                    setPay("bank");
+                  }}
                   icon={Icons.card}
                   title="Bank transfer"
                   sub="Transfer before dispatch · account details below"

@@ -310,7 +310,16 @@ export type EngagementEventName =
   | "CompareAddToCart"
   | "VoiceSearchStart"
   | "VoiceSearchError"
-  | "OutOfStockWhatsAppClick";
+  | "OutOfStockWhatsAppClick"
+  | "CheckoutFieldDone"
+  | "CheckoutError"
+  | "CheckoutReviewReached"
+  | "CheckoutOrderFailed"
+  | "PaymentMethodPicked"
+  | "PromoTried"
+  | "CheckoutLoadTime"
+  | "CheckoutJsError"
+  | "CartOpened";
 
 type EngagementEventInput = {
   /** Human label shown in the admin feed (what was viewed / the shopper's answers). */

@@ -1,4 +1,5 @@
 import { beaconMetaEvent } from "./meta-pixel";
+import { getCheckoutState } from "./checkout-tracking";
 
 // SiteExit: one local-only event each time the page is hidden or closed, with
 // how long the visitor actually had the site in view. Browsers can't report a
@@ -60,13 +61,21 @@ export function initSiteExitTracking(): () => void {
     if (exitSent) return;
     exitSent = true;
     hiddenAt = now;
+    // Leaving while in checkout: say how far they got (step, the last field they touched, cart value).
+    const checkout = window.location.pathname.startsWith("/checkout") ? getCheckoutState() : null;
     beaconMetaEvent(
       "SiteExit",
       {
         content_type: "site",
         // `at` = the visitor's own clock: the admin orders exit/return by it, since the
         // server-side insert order can flip when two events are sent moments apart.
-        detail: { seconds: String(Math.round(activeMs / 1000)), page: window.location.pathname, reason, at: String(now) },
+        detail: {
+          seconds: String(Math.round(activeMs / 1000)),
+          page: window.location.pathname,
+          reason,
+          at: String(now),
+          ...(checkout ? { step: String(checkout.step), last_field: checkout.field || "none", cart: String(Math.round(checkout.cart)) } : {}),
+        },
       },
     );
   };

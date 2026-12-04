@@ -68,6 +68,18 @@ function AppLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const lastTrackedPathRef = useRef<string | null>(null);
 
+  // Cart drawer opened with something in it: pairs with InitiateCheckout (the Checkout click) to show how many
+  // shoppers look at their cart and don't go on. Local-only, one event per opening.
+  useEffect(() => {
+    if (!cartOpen || cart.length === 0) return;
+    const names = cart.map((line) => products.find((p) => p.id === line.id)?.name ?? line.id);
+    trackEngagementEvent("CartOpened", {
+      label: `${cart.length} item${cart.length === 1 ? "" : "s"}: ${names.slice(0, 2).join(", ")}${names.length > 2 ? "…" : ""}`,
+      source: pathname || "",
+      productIds: cart.map((line) => line.id),
+    });
+  }, [cartOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Prevent modal stacking — cart and auth are mutually exclusive
   useEffect(() => { if (cartOpen) setAuthOpen(false); }, [cartOpen]);
   useEffect(() => { if (authOpen) setCartOpen(false); }, [authOpen]);

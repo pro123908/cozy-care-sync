@@ -8,6 +8,7 @@ import { WellcareLoader } from "@/wcm/loader";
 import { Btn } from "@/wcm/ui";
 import { NOINDEX_FOLLOW_META, canonicalUrl } from "@/lib/seo";
 import { trackMetaEvent, toMetaValue, uniqueContentIds, getMetaBrowserIds, getOrCreateVisitorId } from "@/lib/meta-pixel";
+import { markCheckoutPageStart, trackCheckout } from "@/lib/checkout-tracking";
 
 const CheckoutContent = lazy(() =>
   import("@/wcm/cart").then((m) => ({ default: m.CheckoutContent })),
@@ -27,6 +28,11 @@ function CheckoutPage() {
   const navigate = useNavigate();
 
   const [placing, setPlacing] = useState(false);
+  // Start the load timer once per visit (checkout diagnostics): opened from the cart drawer, or loaded directly.
+  useState(() => {
+    markCheckoutPageStart(Boolean(checkoutData));
+    return null;
+  });
 
   // Opening /checkout directly (refresh, bookmark, a link) has no ready-made checkoutData from the cart drawer, so
   // the items are built from the cart + product list. Until the live catalog has loaded, that list is only the
@@ -142,11 +148,13 @@ function CheckoutPage() {
       }
 
       if (!res.ok) {
+        trackCheckout("CheckoutOrderFailed", String(payload?.error ?? "no message"), `HTTP ${res.status}`);
         push(payload?.error ?? `Could not place order (${res.status}). Please try again.`, { tone: "red" });
         return;
       }
 
       if (!payload?.order?.id) {
+        trackCheckout("CheckoutOrderFailed", "invalid response after order", `HTTP ${res.status}`);
         push("Order was created, but the response was invalid. Please check Orders.", { tone: "red" });
         navigate({ to: "/orders" });
         return;
@@ -194,6 +202,7 @@ function CheckoutPage() {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
+      trackCheckout("CheckoutOrderFailed", message, "network");
       push(`Could not place order. ${message}`, { tone: "red" });
     } finally {
       setPlacing(false);
