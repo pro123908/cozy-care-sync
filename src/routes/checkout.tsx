@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { getSupabase } from "@/integrations/supabase/client";
 import type { PlacedOrderData } from "@/wcm/cart";
@@ -27,6 +27,19 @@ function CheckoutPage() {
   const navigate = useNavigate();
 
   const [placing, setPlacing] = useState(false);
+
+  // Opening /checkout directly (refresh, bookmark, a link) has no ready-made checkoutData from the cart drawer, so
+  // the items are built from the cart + product list. Until the live catalog has loaded, that list is only the
+  // built-in placeholder one (Rs 0 prices), and CheckoutContent copies its items when it first renders, so it
+  // would keep those wrong prices. Wait for the catalog first; give up after 8s so a failed load can't strand the
+  // customer (the server re-prices every order anyway).
+  const [catalogWaitOver, setCatalogWaitOver] = useState(false);
+  useEffect(() => {
+    if (productsLoaded || checkoutData) return;
+    const t = window.setTimeout(() => setCatalogWaitOver(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [productsLoaded, checkoutData]);
+  const waitingForCatalog = !checkoutData && !productsLoaded && !catalogWaitOver && cart.length > 0;
 
   const fallbackItems = cart
     .map((line) => ({ ...line, p: products.find((product) => product.id === line.id) }))
@@ -186,6 +199,10 @@ function CheckoutPage() {
       setPlacing(false);
     }
   };
+
+  if (waitingForCatalog) {
+    return <WellcareLoader label="Loading checkout" compact />;
+  }
 
   if (!resolvedCheckoutData) {
     return (
