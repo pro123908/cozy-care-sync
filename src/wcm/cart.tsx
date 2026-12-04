@@ -20,6 +20,7 @@ import { ProductImage, Btn, TextField, Section, Row, Select } from "./ui";
 import type { SelectOption } from "./ui";
 import { getSupabase } from "@/integrations/supabase/client";
 import { trackBundleClick, trackEngagementEvent } from "@/lib/meta-pixel";
+import { saveCheckoutLead } from "@/lib/checkout-lead";
 import { BundleCountdown, useBundlesActive } from "./bundle-clock";
 import { BundleAppliedTracker } from "./bundle-tracking";
 
@@ -728,6 +729,29 @@ export function CheckoutContent({
     city: "",
     landmark: "",
   });
+  // Abandoned-checkout capture: once a valid mobile number is typed, save what has been entered so far
+  // (debounced, only when something changed) so staff can follow up if the order is never placed.
+  // Stops once the order is being placed; the DB marks the lead "ordered" when the order lands.
+  const savedLeadSig = React.useRef("");
+  React.useEffect(() => {
+    if (placing || !isValidPkPhone(ship.phone) || items.length === 0) return;
+    const payload = {
+      name: ship.name,
+      phone: ship.phone,
+      email: ship.email,
+      address: ship.address,
+      city: ship.city,
+      landmark: ship.landmark,
+      items: items.map((x) => ({ id: x.id, qty: x.qty, ...(x.size ? { size: x.size } : {}) })),
+    };
+    const sig = JSON.stringify(payload);
+    if (sig === savedLeadSig.current) return;
+    const t = window.setTimeout(() => {
+      savedLeadSig.current = sig;
+      saveCheckoutLead(payload);
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [ship, items, placing]);
   const [cityOptions, setCityOptions] = useState<SelectOption[]>(CITY_OPTIONS);
   // Only cities PostEx delivers to are selectable. postex_cities is mirrored
   // from PostEx's own list by the admin app; until it loads (or if it's empty

@@ -184,8 +184,9 @@ export const FREE_SHIPPING_THRESHOLD = 2500; // Karachi (raised from 2,000 on 20
 // free everywhere regardless — see computeShipping's hasBundle.
 export const FREE_SHIPPING_THRESHOLD_OTHER_CITIES = 5000;
 export const SHIPPING_COST = 250; // Karachi
-// Outside Karachi the courier charges more (~Rs 297 vs ~Rs 171), so the fee is Rs 300 (2026-11-05).
-export const SHIPPING_COST_OTHER_CITIES = 300;
+// Outside Karachi the courier charges more (~Rs 297 vs ~Rs 171), but the fee was set to the same flat Rs 250 on 2026-12-04
+// (it was Rs 300 from 2026-11-05).
+export const SHIPPING_COST_OTHER_CITIES = 250;
 
 // "Order over Rs 5,000 -> Rs 200 off next order" reward, mirrored from
 // place-order/index.ts's REWARD_COUPON_THRESHOLD/REWARD_COUPON_DISCOUNT
