@@ -19,7 +19,7 @@ import { Icons } from "./icons";
 import { ProductImage, Btn, TextField, Section, Row, Select } from "./ui";
 import type { SelectOption } from "./ui";
 import { getSupabase } from "@/integrations/supabase/client";
-import { trackBundleClick, trackEngagementEvent } from "@/lib/meta-pixel";
+import { trackBundleClick, trackEngagementEvent, trackMetaEvent } from "@/lib/meta-pixel";
 import { saveCheckoutLead } from "@/lib/checkout-lead";
 import { startCheckoutSession, updateCheckoutState, trackCheckout, trackCheckoutOnce } from "@/lib/checkout-tracking";
 import { BundleCountdown, useBundlesActive } from "./bundle-clock";
@@ -890,6 +890,9 @@ export function CheckoutContent({
 
   const payLabel = pay === "cod" ? "Cash on delivery" : "Bank transfer";
 
+  // One line per cart line for the "allow to open" WhatsApp message (no order number exists yet; staff match by name + items).
+  const allowToOpenLines = items.map(({ p, qty, size }) => `• ${qty} x ${p.name}${size ? ` (${size})` : ""}`);
+
   const copyBankValue = async (field: "account" | "iban", value: string) => {
     try {
       if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -1376,6 +1379,12 @@ export function CheckoutContent({
                   </div>
                 </Section>
               )}
+              <AllowToOpenButton
+                lines={allowToOpenLines}
+                name={ship.name}
+                city={ship.city}
+                source="checkout form"
+              />
             </div>
           )}
           {step === 2 && (
@@ -1432,6 +1441,12 @@ export function CheckoutContent({
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>{payLabel}</div>
                 </div>
+                <AllowToOpenButton
+                  lines={allowToOpenLines}
+                  name={ship.name}
+                  city={ship.city}
+                  source="checkout review"
+                />
               </Section>
               <Section style={{ padding: isMobile ? 12 : 16 }}>
                 <div
@@ -1864,6 +1879,85 @@ function DeliveryOption({
       </div>
       <div style={{ fontWeight: 700, fontSize: 13, color: "var(--ink-2)" }}>{right}</div>
     </button>
+  );
+}
+
+/**
+ * Always-visible checkout button: opens WhatsApp with a ready message asking the shop to allow the customer to open
+ * the parcel before paying. It does NOT set anything on the order; staff tick "Allow to open" by hand after reading
+ * the chat. Fires the usual Contact event plus the local-only AllowToOpenRequested event for the admin feeds.
+ */
+function AllowToOpenButton({
+  lines,
+  name,
+  city,
+  source,
+}: {
+  lines: string[];
+  name: string;
+  city: string;
+  source: string;
+}) {
+  const phone = (import.meta.env.WHATSAPP_NUMBER || "923442345500").replace(/\D/g, "");
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    const who = name.trim();
+    const where = city.trim();
+    const message =
+      "Assalam o Alaikum Wellcare Mart! " +
+      (who ? `Main ${who}${where ? ` (${where})` : ""} hoon. ` : "") +
+      "Mujhe apne order ka parcel payment se pehle khol kar check karne ki ijazat (allow to open) chahiye." +
+      (lines.length > 0 ? `\n${lines.join("\n")}` : "");
+    e.currentTarget.href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    trackMetaEvent("Contact");
+    trackEngagementEvent("AllowToOpenRequested", {
+      label: "Asked to open the parcel before paying",
+      source,
+      ...(where ? { extra: { city: where } } : {}),
+    });
+  };
+  return (
+    <a
+      href={`https://wa.me/${phone}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onClick}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        padding: "11px 14px",
+        marginTop: 12,
+        borderRadius: 12,
+        background: "var(--card)",
+        border: "1px solid var(--line)",
+        textDecoration: "none",
+        fontFamily: "inherit",
+      }}
+    >
+      <span
+        style={{
+          width: 34,
+          height: 34,
+          flexShrink: 0,
+          borderRadius: 99,
+          background: "#25D366",
+          color: "#fff",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {Icons.whatsapp}
+      </span>
+      <span style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)", lineHeight: 1.35 }}>
+          Payment se pehle parcel khol kar dekhna chahte hain?
+        </span>
+        <span style={{ fontSize: 12, color: "var(--ink-4)", lineHeight: 1.35 }}>
+          WhatsApp par “allow to open” ke liye humse poochein
+        </span>
+      </span>
+    </a>
   );
 }
 

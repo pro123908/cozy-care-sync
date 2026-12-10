@@ -319,6 +319,7 @@ export type EngagementEventName =
   | "PromoTried"
   | "CheckoutLoadTime"
   | "CheckoutJsError"
+  | "AllowToOpenRequested"
   | "CartOpened";
 
 type EngagementEventInput = {
