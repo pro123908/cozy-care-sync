@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
+import { askedToAllowOpen, forgetAllowToOpenAsked } from "@/lib/allow-to-open";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { getSupabase } from "@/integrations/supabase/client";
 import type { PlacedOrderData } from "@/wcm/cart";
@@ -98,6 +99,7 @@ function CheckoutPage() {
         // Pass click/browser IDs for Meta CAPI attribution, plus our own
         // stable visitor id for the admin-side "unique visits" count
         meta: { ...getMetaBrowserIds(), visitor_id: getOrCreateVisitorId() },
+        allow_to_open: askedToAllowOpen(),
       };
 
       const cartContentIds = uniqueContentIds(data.items.map((item) => item?.p?.id));
@@ -163,6 +165,7 @@ function CheckoutPage() {
       const newOrder: Order = payload.order;
 
 
+      forgetAllowToOpenAsked();
       setCart([]);
       setCheckoutData(null);
 

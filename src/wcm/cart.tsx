@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { rememberAllowToOpenAsked } from "@/lib/allow-to-open";
 import {
   PRODUCTS,
   PKR,
@@ -1884,8 +1885,8 @@ function DeliveryOption({
 
 /**
  * Always-visible checkout button: opens WhatsApp with a ready message asking the shop to allow the customer to open
- * the parcel before paying. It does NOT set anything on the order; staff tick "Allow to open" by hand after reading
- * the chat. Fires the usual Contact event plus the local-only AllowToOpenRequested event for the admin feeds.
+ * the parcel before paying. Pressing it also marks the order placed from this checkout "Allow to open" (staff can
+ * untick it before booking). Fires the usual Contact event plus the local-only AllowToOpenRequested event for the admin feeds.
  */
 function AllowToOpenButton({
   lines,
@@ -1908,6 +1909,7 @@ function AllowToOpenButton({
       "Mujhe apne order ka parcel payment se pehle khol kar check karne ki ijazat (allow to open) chahiye." +
       (lines.length > 0 ? `\n${lines.join("\n")}` : "");
     e.currentTarget.href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    rememberAllowToOpenAsked();
     trackMetaEvent("Contact");
     trackEngagementEvent("AllowToOpenRequested", {
       label: "Asked to open the parcel before paying",

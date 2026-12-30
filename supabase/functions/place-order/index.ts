@@ -23,6 +23,8 @@ type RequestBody = {
   pay: string;
   promo_code?: string;
   meta?: { fbc?: string; fbp?: string; visitor_id?: string };
+  // The shopper pressed "Want to open the parcel before paying?" during this checkout.
+  allow_to_open?: boolean;
 };
 
 type SizeOption = { size: string; price: number };
@@ -1408,6 +1410,7 @@ Deno.serve(
       // needs its own recognized value so admin can still edit it later
       // (an empty source blocked Save entirely, see orders_source migration).
       source: "Storefront",
+      allow_to_open: body.allow_to_open === true,
     })
     .select("id")
     .single();
