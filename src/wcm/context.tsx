@@ -437,16 +437,43 @@ export function WcmProvider({ children }: { children: React.ReactNode }) {
       provider: string;
     };
     const courierMap: Record<string, CourierInfo> = {};
+    type LogikeaBookingRow = { order_id: string; consignment_no: string; status: string; status_history: unknown; synced_at: string | null };
     if (mergedOrders.length > 0) {
-      const { data: courierRows } = await supabase
-        .from("courier_bookings")
-        .select("order_id, tracking_number, status, status_history, synced_at, courier")
-        .in("order_id", mergedOrders.map((o) => o.order_code))
-        .order("synced_at", { ascending: true });
+      const orderCodes = mergedOrders.map((o) => o.order_code);
+      const [{ data: courierRows }, { data: logikeaRows }] = await Promise.all([
+        supabase
+          .from("courier_bookings")
+          .select("order_id, tracking_number, status, status_history, synced_at, courier")
+          .in("order_id", orderCodes),
+        // Logikea parcels live in their own table (customers may read their own rows, same RLS idea as
+        // above). Without this, a Logikea customer's account page showed no courier at all.
+        // "PENDING-" consignments are placeholders written before the real booking returns.
+        // (not in the generated client types yet, hence the untyped call)
+        (supabase as unknown as { from: (t: string) => { select: (c: string) => { in: (c: string, v: string[]) => { not: (c: string, op: string, v: string) => PromiseLike<{ data: LogikeaBookingRow[] | null }> } } } })
+          .from("logikea_bookings")
+          .select("order_id, consignment_no, status, status_history, synced_at")
+          .in("order_id", orderCodes)
+          .not("consignment_no", "like", "PENDING-%"),
+      ]);
+      type CourierRowAny = { order_id: string; tracking_number: string; status: string; status_history: unknown; synced_at: string | null; courier: string };
+      const allRows: CourierRowAny[] = [
+        ...((courierRows || []) as CourierRowAny[]),
+        // Logikea history rows are {at, status, message}; the tracking UI wants statusWithCity too.
+        ...(logikeaRows || []).map((r) => ({
+          order_id: r.order_id,
+          tracking_number: r.consignment_no,
+          status: r.status,
+          status_history: Array.isArray(r.status_history)
+            ? (r.status_history as Array<{ at: string; status: string; message?: string }>).map((e) => ({ status: e.status, statusWithCity: e.status, at: e.at, message: e.message }))
+            : null,
+          synced_at: r.synced_at,
+          courier: "logikea",
+        })),
+      ].sort((x, y) => (x.synced_at ?? "").localeCompare(y.synced_at ?? ""));
       // Rows are ascending by synced_at, so the last write per order_id wins —
       // i.e. the most recently synced booking (handles re-booked orders that
-      // have more than one courier_bookings row).
-      for (const c of courierRows || []) {
+      // have more than one booking row, including one switched between couriers).
+      for (const c of allRows) {
         courierMap[c.order_id as string] = {
           trackingNumber: c.tracking_number,
           status: c.status,
@@ -675,6 +702,9 @@ export function WcmProvider({ children }: { children: React.ReactNode }) {
           contents: [{ id: p.id, quantity: addedQty, item_price: toMetaValue(unitPrice) }],
           value: toMetaValue(unitPrice * addedQty),
           currency: "PKR",
+          // Local only (meta-track keeps it in meta_events.event_detail and does not forward it to Meta): the admin
+          // live feed shows the unit price and the chosen size next to the product.
+          detail: { price: String(toMetaValue(unitPrice)), ...(normalizedSize ? { variant: normalizedSize } : {}) },
         },
         {
           userData: { email: user?.email },
