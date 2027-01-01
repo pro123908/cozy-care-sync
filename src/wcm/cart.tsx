@@ -22,7 +22,7 @@ import type { SelectOption } from "./ui";
 import { getSupabase } from "@/integrations/supabase/client";
 import { trackBundleClick, trackEngagementEvent, trackMetaEvent } from "@/lib/meta-pixel";
 import { saveCheckoutLead } from "@/lib/checkout-lead";
-import { startCheckoutSession, updateCheckoutState, trackCheckout, trackCheckoutOnce } from "@/lib/checkout-tracking";
+import { startCheckoutSession, updateCheckoutState, trackCheckout, trackCheckoutOnce, trackCheckoutField } from "@/lib/checkout-tracking";
 import { BundleCountdown, useBundlesActive } from "./bundle-clock";
 import { BundleAppliedTracker } from "./bundle-tracking";
 
@@ -1110,7 +1110,7 @@ export function CheckoutContent({
                   value={ship.name}
                   onChange={(e) => setShip({ ...ship, name: e.target.value })}
                   onFocus={() => updateCheckoutState({ field: "name" })}
-                  onBlur={() => ship.name.trim() && trackCheckoutOnce("done:name", "CheckoutFieldDone", "name")}
+                  onBlur={() => trackCheckoutField("name", ship.name)}
                   error={errs.name}
                 />
                 <TextField
@@ -1123,7 +1123,7 @@ export function CheckoutContent({
                   placeholder="03XX-XXXXXXX"
                   maxLength={12}
                   onFocus={() => updateCheckoutState({ field: "phone" })}
-                  onBlur={() => isValidPkPhone(ship.phone) && trackCheckoutOnce("done:phone", "CheckoutFieldDone", "phone")}
+                  onBlur={() => trackCheckoutField(isValidPkPhone(ship.phone) ? "phone" : "phone (incomplete)", formatPkPhone(ship.phone))}
                   error={errs.phone}
                 />
               </div>
@@ -1133,7 +1133,7 @@ export function CheckoutContent({
                 value={ship.address}
                 onChange={(e) => setShip({ ...ship, address: e.target.value })}
                 onFocus={() => updateCheckoutState({ field: "address" })}
-                onBlur={() => ship.address.trim() && trackCheckoutOnce("done:address", "CheckoutFieldDone", "address")}
+                onBlur={() => trackCheckoutField("address", ship.address)}
                 error={errs.address}
               />
               <div
@@ -1162,7 +1162,7 @@ export function CheckoutContent({
                     onChange={(city) => {
                       setShip({ ...ship, city });
                       updateCheckoutState({ field: "city" });
-                      trackCheckoutOnce("done:city", "CheckoutFieldDone", "city");
+                      trackCheckoutField("city", city);
                       const fee = computeShipping(subtotal, city, bundles.total > 0);
                       trackEngagementEvent("DeliveryCityPicked", {
                         label: city,

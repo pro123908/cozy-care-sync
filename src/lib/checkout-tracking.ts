@@ -1,7 +1,7 @@
 // Checkout diagnostics: local-only engagement events (logged to meta_events for the admin
 // "Abandoned Checkouts" page and the live feeds, NEVER sent to Meta) that show where and why a
-// shopper stops inside checkout. No value the shopper typed is ever logged, only which field,
-// which error and which choice. Also keeps the checkout's live state so SiteExit (page hidden or
+// shopper stops inside checkout. The one typed thing logged is what a shopper put in the name,
+// phone, address and city fields (detail.typed), so the team can see it live. Also keeps the checkout's live state so SiteExit (page hidden or
 // closed) can say how far the shopper got.
 import { trackEngagementEvent, type EngagementEventName } from "@/lib/meta-pixel";
 
@@ -28,8 +28,12 @@ export function updateCheckoutState(patch: Partial<CheckoutState>) {
   if (state) state = { ...state, ...patch };
 }
 
-export function trackCheckout(name: EngagementEventName, label: string, source?: string) {
-  trackEngagementEvent(name, { label: label.slice(0, 150), ...(source ? { source: source.slice(0, 150) } : {}) });
+export function trackCheckout(name: EngagementEventName, label: string, source?: string, typed?: string) {
+  trackEngagementEvent(name, {
+    label: label.slice(0, 150),
+    ...(source ? { source: source.slice(0, 150) } : {}),
+    ...(typed ? { extra: { typed: typed.slice(0, 200) } } : {}),
+  });
 }
 
 /** At most once per checkout visit for the same key (e.g. a field finished, a validation message). */
@@ -37,6 +41,15 @@ export function trackCheckoutOnce(key: string, name: EngagementEventName, label:
   if (sent.has(key)) return;
   sent.add(key);
   trackCheckout(name, label, source);
+}
+
+/** A finished form field and what was typed in it; logged again only if the value changes. */
+export function trackCheckoutField(label: string, value: string) {
+  const typed = value.trim();
+  const key = `done:${label}:${typed}`;
+  if (!typed || sent.has(key)) return;
+  sent.add(key);
+  trackCheckout("CheckoutFieldDone", label, undefined, typed);
 }
 
 /**
